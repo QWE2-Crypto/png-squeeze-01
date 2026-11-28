@@ -351,7 +351,7 @@ function squeeze(img: Decoded): Uint8Array {
   const an = analyse(rgba);
   const forms = formsOf(rgba, width, height, an);
 
-  const strategies: Strategy[] = [0, 1, 2, 4, 'minsum', 'pairs'];
+  const strategies: Strategy[] = [0, 2, 4, 'minsum', 'pairs'];
   // Screen every (form, strategy) cheaply with zlib level 6, then run the real deflater on the best two
   // distinct pairs overall (the better deflater can flip a close screening result).
   const screened: { form: Form; data: Uint8Array; size: number }[] = [];

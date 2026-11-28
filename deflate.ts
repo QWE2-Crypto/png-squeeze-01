@@ -305,7 +305,7 @@ function buildStore(data: Uint8Array, maxCand: number): MatchStore {
       if (bestLen >= 3 && data[i - dist + bestLen] !== data[i + bestLen]) return;
       // Capped compare: a probe far past the current best is recorded at the cap (still a valid match);
       // the next positions' probes extend it further if it truly runs on.
-      const l = matchLength(i - dist, i, Math.min(maxLen, Math.max(bestLen + 48, 80)));
+      const l = matchLength(i - dist, i, Math.min(maxLen, Math.max(bestLen + 24, 64)));
       if (l >= 3) {
         if (l > bestLen || (l === bestLen && dist < bestDist)) { bestLen = l; bestDist = dist; }
         if (dist <= 1024 && (l > nearLen || (l === nearLen && dist < nearDist))) { nearLen = l; nearDist = dist; }
@@ -313,10 +313,12 @@ function buildStore(data: Uint8Array, maxCand: number): MatchStore {
     };
     // The previous position's best distance often continues here (rows repeat): try it first, then the
     // hot distances seen so far.
-    if (i > 0 && store.dist1[i - 1] > 0) probeDist(store.dist1[i - 1]);
-    for (let q = 0; q < hot.length; q++) probeDist(hot[q]);
-    // Chain walk at the full budget: seeds only set the bar the walk must beat.
-    const budget0 = maxCand;
+    const prevDist = i > 0 ? store.dist1[i - 1] : 0;
+    if (prevDist > 0) probeDist(prevDist);
+    for (let q = 0; q < hot.length; q++) if (hot[q] !== prevDist) probeDist(hot[q]);
+    // Chain walk, tiered by what the seeds and probes already found: a position already holding a long
+    // match rarely gains from a full walk, and screenshots are full of such positions.
+    const budget0 = bestLen >= 48 ? 0 : bestLen >= 20 ? Math.min(maxCand, 6) : bestLen >= 10 ? Math.min(maxCand, 14) : maxCand;
     if (budget0 > 0) {
       let cand = prev[i];
       let tried = 0;
