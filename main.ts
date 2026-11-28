@@ -226,9 +226,12 @@ function deflateZlib(data: Uint8Array): Uint8Array {
   return best!;
 }
 
-/** The full treatment: zlib level 9 and the optimal-parse compressor, smallest wins. */
+/** The full treatment: zlib level 9 and the optimal-parse compressor, smallest wins. Streams over
+ *  3 MB skip the optimal parse: its store pass is the one superlinear cost in the program, and the
+ *  sandbox wall is hard. The threshold is on the data itself, never the clock, so runs are identical. */
 function deflateBest(data: Uint8Array): Uint8Array {
   let best = deflateZlib(data);
+  if (data.length > 3000000) return best;
   const cfg = data.length <= 1048576
     ? { maxCandidates: 96, iterations: 3 }
     : { maxCandidates: 48, iterations: 2 };
@@ -352,11 +355,12 @@ function squeeze(img: Decoded): Uint8Array {
   const forms = formsOf(rgba, width, height, an);
 
   const strategies: Strategy[] = [0, 2, 4, 'minsum', 'pairs'];
+  const strategiesBigBpp: Strategy[] = [0, 'minsum', 'pairs'];
   // Screen every (form, strategy) cheaply with zlib level 6, then run the real deflater on the best two
   // distinct pairs overall (the better deflater can flip a close screening result).
   const screened: { form: Form; data: Uint8Array; size: number }[] = [];
   for (const form of forms) {
-    for (const st of strategies) {
+    for (const st of form.bpp >= 3 ? strategiesBigBpp : strategies) {
       const data = filterImage(form.samples, width, height, form.bpp, st);
       screened.push({ form, data, size: deflateScreen(data) + form.overhead });
     }
